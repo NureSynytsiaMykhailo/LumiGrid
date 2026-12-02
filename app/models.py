@@ -57,6 +57,9 @@ class LlmDraft(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     requested_by: Mapped[uuid.UUID | None] = fk("users", nullable=True)
+    group_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("luminaire_groups.id", ondelete="SET NULL",
+                                       use_alter=True, name="llm_drafts_group_id_fkey"), nullable=True)
     model_name: Mapped[str] = mapped_column(Text)
     context_json: Mapped[dict] = mapped_column(JSONB)
     response_json: Mapped[dict | None] = mapped_column(JSONB)
@@ -287,6 +290,7 @@ class AuditLog(Base):
     details: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = created()
 
+
 class EnergyHourly(Base):
     __tablename__ = "energy_hourly"
     __table_args__ = (Index("ix_energy_lum_hour", "luminaire_id", "hour_start"),)
@@ -296,9 +300,9 @@ class EnergyHourly(Base):
     hour_start: Mapped[datetime] = mapped_column(TS)
     profile_id: Mapped[uuid.UUID | None] = fk("brightness_profiles", nullable=True, ondelete="SET NULL")
     overridden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
-    covered_seconds: Mapped[float] = mapped_column(REAL)
-    on_seconds: Mapped[float] = mapped_column(REAL)
-    brightness_seconds: Mapped[float] = mapped_column(REAL)
-    energy_wh: Mapped[float] = mapped_column(REAL)
-    baseline_wh: Mapped[float] = mapped_column(REAL)
+    covered_seconds: Mapped[float] = mapped_column(REAL)  # тривалість інтервалів з даними
+    on_seconds: Mapped[float] = mapped_column(REAL)  # з них світильник увімкнений
+    brightness_seconds: Mapped[float] = mapped_column(REAL)  # сума «яскравість % × с»
+    energy_wh: Mapped[float] = mapped_column(REAL)  # фактична енергія
+    baseline_wh: Mapped[float] = mapped_column(REAL)  # енергія за фіксованого нічного графіка
     motion_events: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

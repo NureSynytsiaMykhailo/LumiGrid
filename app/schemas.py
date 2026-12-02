@@ -323,3 +323,33 @@ class PlanFactPoint(BaseModel):
     expected_current_ma: float | None
     current_ma: float
     matches: bool | None
+
+
+class LlmDraftCreate(BaseModel):
+    group_id: uuid.UUID
+    period_hours: int = Field(default=24, ge=1, le=168)
+
+
+class LlmDraftOut(ORM):
+    id: uuid.UUID
+    group_id: uuid.UUID | None
+    model_name: str
+    summary: str | None
+    proposed_profile: dict | None
+    validation_status: str
+    validation_errors: dict | None
+    status: str
+    requested_by: uuid.UUID | None
+    reviewed_by: uuid.UUID | None
+    reviewed_at: datetime | None
+    created_at: datetime
+
+
+class LlmApprove(BaseModel):
+    apply_to_group: bool = False
+    confirm_group: bool = False
+
+
+class LlmApproveOut(BaseModel):
+    draft: LlmDraftOut
+    profile: ProfileOut
