@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db
+from app.analytics import recompute_energy
 from app.logic import check_deviation, current_tolerance, register_failure
 from app.models import (
     BrightnessProfile, Command, Luminaire, LuminaireGroup, ScheduleRule, Telemetry,
@@ -19,13 +20,15 @@ from app.security import get_device
 
 router = APIRouter(prefix="/device", tags=["device"])
 
+
 def _touch(lum: Luminaire, now: datetime) -> None:
     lum.last_seen_at = now
     if lum.status == "offline":
         lum.status = "normal"
 
+
 @router.post("/telemetry")
-def send_telemetry(batch:TelemetryBatch, lum: Luminaire = Depends(get_device),
+def send_telemetry(batch: TelemetryBatch, lum: Luminaire = Depends(get_device),
                    db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
     rows = [{"luminaire_id": lum.id, **p.model_dump()} for p in batch.items]
@@ -33,8 +36,12 @@ def send_telemetry(batch:TelemetryBatch, lum: Luminaire = Depends(get_device),
                         .on_conflict_do_nothing(constraint="uq_telemetry_node_time"))
     _touch(lum, now)
     check_deviation(db, lum, now)
+    if result.rowcount:
+        times = [p.recorded_at for p in batch.items]
+        recompute_energy(db, lum, min(times), max(times))
     db.commit()
     return {"received": len(rows), "stored": result.rowcount}
+
 
 @router.get("/commands", response_model=list[DeviceCommand])
 def poll_commands(lum: Luminaire = Depends(get_device), db: Session = Depends(get_db)):
@@ -49,6 +56,7 @@ def poll_commands(lum: Luminaire = Depends(get_device), db: Session = Depends(ge
     _touch(lum, now)
     db.commit()
     return cmds
+
 
 @router.post("/commands/{command_id}/confirm")
 def confirm_command(command_id: uuid.UUID, data: CommandResult,
@@ -82,6 +90,7 @@ def confirm_command(command_id: uuid.UUID, data: CommandResult,
     _touch(lum, now)
     db.commit()
     return {"status": cmd.status}
+
 
 @router.get("/config", response_model=DeviceConfig)
 def get_config(lum: Luminaire = Depends(get_device), db: Session = Depends(get_db)):

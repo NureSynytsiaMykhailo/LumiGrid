@@ -14,23 +14,30 @@ from app.models import (
 TZ = ZoneInfo(settings.timezone)
 
 DEFAULT = {
-    "deviation_window": 3, #кількість послідовних вимірювань мають розходитись
-    "brightness_tolerance_pct": 10, #допуск яскравості, в пунктах відсотка
-    "current_tolerance_ratio": 0.2, #допуск струму, частка від очікуваного
-    "current_tolerance_floor_ma": 20, #мінімальний допуск струму, мА
-    "command_timeout_seconds": 60, #час очікування підтвердження команди
-    "offline_after_seconds": 120, #через скільки без зв'язку вузол «offline»
+    "deviation_window": 3,  # кількість послідовних вимірювань мають розходитись
+    "brightness_tolerance_pct": 10,  # допуск яскравості, в пунктах відсотка
+    "current_tolerance_ratio": 0.2,  # допуск струму, частка від очікуваного
+    "current_tolerance_floor_ma": 20,  # мінімальний допуск струму, мА
+    "command_timeout_seconds": 60,  # час очікування підтвердження команди
+    "offline_after_seconds": 120,  # через скільки без зв'язку вузол «offline»
+    "supply_voltage_v": 12.0,  # напруга живлення світильника, В (LIM-1: до 24 В)
+    "telemetry_gap_seconds": 300,  # більший проміжок між вимірюваннями не інтегрується
+    "baseline_night_start": "18:00",  # фіксований нічний графік для порівняння (BO-2)
+    "baseline_night_end": "07:00",
 }
+
 
 def get_setting(db: Session, key: str):
     row = db.get(AppSetting, key)
     return row.value if row is not None else DEFAULT[key]
 
-#розклад
+
+# розклад
 def _day_matches(rule: ScheduleRule, day) -> bool:
     if rule.specific_date is not None:
         return rule.specific_date == day
     return rule.day_of_week == day.weekday()
+
 
 def _rule_active(rule: ScheduleRule, local: datetime) -> bool:
     t = local.time()
@@ -42,18 +49,25 @@ def _rule_active(rule: ScheduleRule, local: datetime) -> bool:
         return _day_matches(rule, local.date() - timedelta(days=1))
     return False
 
-def effective_profile(db: Session, group: LuminaireGroup, at: datetime) -> BrightnessProfile | None:
+
+def pick_rule(rules: list[ScheduleRule], at: datetime) -> ScheduleRule | None:
+    """Діюче правило: правило на дату > правило на день тижня, далі за пріоритетом."""
     local = at.astimezone(TZ)
-    rules = db.scalars(select(ScheduleRule).where(ScheduleRule.group_id == group.id)).all()
     active = [r for r in rules if _rule_active(r, local)]
-    if active:
-        best = max(active, key=lambda r: (r.specific_date is not None, r.priority))
+    return max(active, key=lambda r: (r.specific_date is not None, r.priority)) if active else None
+
+
+def effective_profile(db: Session, group: LuminaireGroup, at: datetime) -> BrightnessProfile | None:
+    rules = db.scalars(select(ScheduleRule).where(ScheduleRule.group_id == group.id)).all()
+    best = pick_rule(rules, at)
+    if best is not None:
         return db.get(BrightnessProfile, best.profile_id)
     if group.default_profile_id:
         return db.get(BrightnessProfile, group.default_profile_id)
     return None
 
-#модель струму
+
+# модель струму
 def expected_current(profile: BrightnessProfile, pct: float) -> float:
     """
     Очікуваний струм (мА) для заданої яскравості.
@@ -70,11 +84,13 @@ def expected_current(profile: BrightnessProfile, pct: float) -> float:
         slope = 0.0
     return max(0.0, ib + slope * (pct - pb))
 
+
 def current_tolerance(db: Session, expected_ma: float) -> float:
     return max(get_setting(db, "current_tolerance_floor_ma"),
                get_setting(db, "current_tolerance_ratio") * expected_ma)
 
-#очікуваний стан вузла
+
+# очікуваний стан вузла
 def affected_luminaires(db: Session, override: ManualOverride) -> list[Luminaire]:
     if override.luminaire_id:
         lum = db.get(Luminaire, override.luminaire_id)
@@ -82,6 +98,7 @@ def affected_luminaires(db: Session, override: ManualOverride) -> list[Luminaire
     return list(db.scalars(select(Luminaire).where(
         Luminaire.group_id == override.group_id, Luminaire.is_archived.is_(False)
     )))
+
 
 def active_override(db: Session, lum: Luminaire, at: datetime) -> ManualOverride | None:
     return db.scalars(
@@ -91,20 +108,28 @@ def active_override(db: Session, lum: Luminaire, at: datetime) -> ManualOverride
         .order_by(ManualOverride.luminaire_id.is_not(None).desc(), ManualOverride.created_at.desc())
     ).first()
 
+
+def planned_brightness(profile: BrightnessProfile, override_pct: int | None,
+                       motion: bool, lux: float) -> int:
+    """Запланована яскравість: перевизначення > денне світло > рух > базовий рівень."""
+    if override_pct is not None:
+        return override_pct
+    if profile.min_lux_threshold > 0 and lux >= profile.min_lux_threshold:
+        return 0
+    return profile.motion_brightness_pct if motion else profile.base_brightness_pct
+
+
 def expected_state(db: Session, lum: Luminaire, group: LuminaireGroup, motion: bool,
                    lux: float, at: datetime) -> tuple[int, BrightnessProfile] | None:
     profile = effective_profile(db, group, at)
     if profile is None:
         return None
     override = active_override(db, lum, at)
-    if override:
-        return override.target_brightness_pct, profile
-    daylight = profile.min_lux_threshold > 0 and lux >= profile.min_lux_threshold
-    if daylight:
-        return 0, profile
-    return (profile.motion_brightness_pct if motion else profile.base_brightness_pct), profile
+    pct = planned_brightness(profile, override.target_brightness_pct if override else None, motion, lux)
+    return pct, profile
 
-#окоманди
+
+# окоманди
 def new_command(db: Session, lum: Luminaire, command_type: str, payload: dict,
                 expected_ma: float | None, created_by, override_id, now: datetime) -> Command:
     cmd = Command(
@@ -114,17 +139,20 @@ def new_command(db: Session, lum: Luminaire, command_type: str, payload: dict,
     db.add(cmd)
     return cmd
 
+
 def register_failure(db: Session, cmd: Command, reason: str, details: str) -> None:
     exists = db.scalar(select(FailureLog.id).where(FailureLog.command_id == cmd.id))
     if exists is None:
         db.add(FailureLog(command_id=cmd.id, luminaire_id=cmd.luminaire_id,
                           reason_code=reason, details=details))
 
+
 def release_override(db: Session, override: ManualOverride, now: datetime) -> None:
     for lum in affected_luminaires(db, override):
         new_command(db, lum, "sync_schedule", {}, None, None, override.id, now)
 
-#виявлення відхилень
+
+# виявлення відхилень
 def check_deviation(db: Session, lum: Luminaire, now: datetime) -> None:
     """Подія створюється, коли N останніх вимірювань поспіль розходяться з планом."""
     window = get_setting(db, "deviation_window")
@@ -161,7 +189,8 @@ def check_deviation(db: Session, lum: Luminaire, now: datetime) -> None:
     elif not any(item[0] for item in results) and lum.status == "deviation":
         lum.status = "normal"
 
-#фонве обслуговування
+
+# фонве обслуговування
 def expire_overrides(db: Session, now: datetime) -> None:
     items = db.scalars(select(ManualOverride).where(
         ManualOverride.status == "active", ManualOverride.expires_at <= now
@@ -170,6 +199,7 @@ def expire_overrides(db: Session, now: datetime) -> None:
         o.status = "expired"
         audit(db, None, "OVERRIDE_EXPIRED", "manual_override", o.id)
         release_override(db, o, now)
+
 
 def expire_commands(db: Session, now: datetime) -> None:
     items = db.scalars(select(Command).where(

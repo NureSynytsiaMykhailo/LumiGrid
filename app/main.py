@@ -4,9 +4,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.routers import (
-    acts, auth, device, groups, luminaires, monitoring, overrides, profiles, rules, users,
+    acts, analytics, auth, device, groups, luminaires, monitoring, overrides, profiles, rules, users,
 )
 from app.worker import worker_loop
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -14,11 +15,13 @@ async def lifespan(app: FastAPI):
     yield
     task.cancel()
 
-app = FastAPI(title="LumiGrid API", version="0.3.0", lifespan=lifespan)
+
+app = FastAPI(title="LumiGrid API", version="0.4.0", lifespan=lifespan)
 
 for module in (auth, users, profiles, groups, luminaires, rules,
-               overrides, monitoring, device, acts):
+               overrides, monitoring, device, acts, analytics):
     app.include_router(module.router)
+
 
 @app.get("/health", tags=["system"])
 def health():

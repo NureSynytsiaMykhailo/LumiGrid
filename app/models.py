@@ -286,3 +286,19 @@ class AuditLog(Base):
     entity_id: Mapped[str | None] = mapped_column(Text)
     details: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = created()
+
+class EnergyHourly(Base):
+    __tablename__ = "energy_hourly"
+    __table_args__ = (Index("ix_energy_lum_hour", "luminaire_id", "hour_start"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    luminaire_id: Mapped[uuid.UUID] = fk("luminaires", ondelete="CASCADE")
+    hour_start: Mapped[datetime] = mapped_column(TS)
+    profile_id: Mapped[uuid.UUID | None] = fk("brightness_profiles", nullable=True, ondelete="SET NULL")
+    overridden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    covered_seconds: Mapped[float] = mapped_column(REAL)
+    on_seconds: Mapped[float] = mapped_column(REAL)
+    brightness_seconds: Mapped[float] = mapped_column(REAL)
+    energy_wh: Mapped[float] = mapped_column(REAL)
+    baseline_wh: Mapped[float] = mapped_column(REAL)
+    motion_events: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

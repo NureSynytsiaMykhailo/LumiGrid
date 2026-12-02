@@ -6,14 +6,17 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 
 Role = Literal["admin", "dispatcher", "technician"]
 
+
 class ORM(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
 
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
 
-#users
+
+# users
 class UserCreate(BaseModel):
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(min_length=8)
@@ -21,11 +24,13 @@ class UserCreate(BaseModel):
     role: Role
     locale: str = "uk"
 
+
 class UserUpdate(BaseModel):
     full_name: str | None = None
     role: Role | None = None
     is_active: bool | None = None
     password: str | None = Field(default=None, min_length=8)
+
 
 class UserOut(ORM):
     id: uuid.UUID
@@ -36,7 +41,8 @@ class UserOut(ORM):
     is_active: bool
     created_at: datetime
 
-#profiles
+
+# profiles
 class ProfileIn(BaseModel):
     name: str = Field(min_length=1)
     base_brightness_pct: int = Field(ge=0, le=100)
@@ -51,22 +57,26 @@ class ProfileIn(BaseModel):
             raise ValueError("Яскравість при русі не може бути меншою за базову")
         return self
 
+
 class ProfileOut(ProfileIn, ORM):
     id: uuid.UUID
     created_at: datetime
 
-#groups
+
+# groups
 class GroupIn(BaseModel):
     name: str = Field(min_length=1)
     description: str | None = None
     default_profile_id: uuid.UUID | None = None
     max_current_ma: float = Field(gt=0)
 
+
 class GroupOut(GroupIn, ORM):
     id: uuid.UUID
     created_at: datetime
 
-#lamps
+
+# lamps
 class LuminaireIn(BaseModel):
     group_id: uuid.UUID
     serial_number: str = Field(min_length=1)
@@ -74,11 +84,13 @@ class LuminaireIn(BaseModel):
     location_lat: float | None = Field(default=None, ge=-90, le=90)
     location_lon: float | None = Field(default=None, ge=-180, le=180)
 
+
 class LuminaireUpdate(BaseModel):
     group_id: uuid.UUID | None = None
     pole_label: str | None = None
     location_lat: float | None = Field(default=None, ge=-90, le=90)
     location_lon: float | None = Field(default=None, ge=-180, le=180)
+
 
 class LuminaireOut(ORM):
     id: uuid.UUID
@@ -91,8 +103,10 @@ class LuminaireOut(ORM):
     last_seen_at: datetime | None
     is_archived: bool
 
+
 class LuminaireWithToken(LuminaireOut):
     device_token: str
+
 
 class RuleIn(BaseModel):
     group_id: uuid.UUID
@@ -114,6 +128,7 @@ class RuleIn(BaseModel):
 
 class RuleOut(RuleIn, ORM):
     id: uuid.UUID
+
 
 class OverrideIn(BaseModel):
     luminaire_id: uuid.UUID | None = None
@@ -139,6 +154,7 @@ class OverrideOut(ORM):
     status: str
     created_by: uuid.UUID
     created_at: datetime
+
 
 class CommandOut(ORM):
     id: uuid.UUID
@@ -190,6 +206,7 @@ class TelemetryOut(ORM):
     current_ma: float
     actual_brightness_pct: int
 
+
 class TelemetryPoint(BaseModel):
     recorded_at: AwareDatetime
     illuminance_lux: float = Field(ge=0)
@@ -233,6 +250,7 @@ class DeviceConfig(BaseModel):
     default_profile: ProfileIn | None
     rules: list[DeviceRule]
 
+
 class ActIn(BaseModel):
     id: uuid.UUID
     luminaire_id: uuid.UUID
@@ -255,3 +273,53 @@ class ActOut(ORM):
     created_offline_at: datetime
     synced_at: datetime
     photos: list[PhotoOut] = []
+
+
+# аналітика
+class EnergyMetrics(BaseModel):
+    covered_hours: float
+    on_hours: float
+    energy_wh: float
+    baseline_wh: float
+    savings_pct: float | None
+    avg_power_w: float | None
+    avg_brightness_pct: float | None
+    motion_events: int
+
+
+class LuminaireStats(EnergyMetrics):
+    luminaire_id: uuid.UUID
+    serial_number: str
+    uptime_pct: float | None
+    deviations: int
+    failures: int
+
+
+class GroupStats(EnergyMetrics):
+    group_id: uuid.UUID
+    name: str
+    luminaires: list[LuminaireStats]
+
+
+class ProfileComparison(EnergyMetrics):
+    profile_id: uuid.UUID
+    name: str
+
+
+class ReviewItem(BaseModel):
+    luminaire_id: uuid.UUID
+    serial_number: str
+    pole_label: str | None
+    status: str
+    last_seen_at: datetime | None
+    score: int
+    reasons: list[str]
+
+
+class PlanFactPoint(BaseModel):
+    recorded_at: datetime
+    planned_pct: int | None
+    actual_pct: int
+    expected_current_ma: float | None
+    current_ma: float
+    matches: bool | None

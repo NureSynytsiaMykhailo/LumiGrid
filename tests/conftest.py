@@ -10,6 +10,7 @@ TEST_URL = os.getenv("TEST_DATABASE_URL",
                      "postgresql+psycopg2://lumigrid:lumigrid@db:5432/lumigrid_test")
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ.setdefault("JWT_SECRET", "test-secret")
+os.environ["LLM_PROVIDER"] = "local"  # тести не звертаються до зовнішнього API
 
 import app.models
 from app.db import Base, SessionLocal, engine
@@ -30,7 +31,8 @@ def database():
         if not exists:
             conn.execute(text(f'CREATE DATABASE "{url.database}"'))
     admin.dispose()
-    Base.metadata.drop_all(engine)
+    with engine.begin() as conn:  # чиста схема незалежно від того, яка версія була раніше
+        conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
     Base.metadata.create_all(engine)
     yield
     engine.dispose()
@@ -60,6 +62,7 @@ def auth(client):
         resp = client.post("/auth/login", data={"username": email, "password": PASSWORD})
         assert resp.status_code == 200, resp.text
         return {"Authorization": f"Bearer {resp.json()['access_token']}"}
+
     return _auth
 
 
