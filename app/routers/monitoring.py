@@ -23,7 +23,7 @@ def list_commands(luminaire_id: uuid.UUID | None = None, status_filter: str | No
         query = query.where(Command.luminaire_id == luminaire_id)
     if status_filter:
         query = query.where(Command.status == status_filter)
-    return db.scalar(query).all()
+    return db.scalars(query).all()
 
 @router.get("/failures", response_model=list[FailureOut])
 def list_failures(luminaire_id: uuid.UUID | None = None, limit: int = Query(100, le=500),
