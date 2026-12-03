@@ -20,10 +20,11 @@ DEFAULT = {
     "current_tolerance_floor_ma": 20,  # мінімальний допуск струму, мА
     "command_timeout_seconds": 60,  # час очікування підтвердження команди
     "offline_after_seconds": 120,  # через скільки без зв'язку вузол «offline»
-    "supply_voltage_v": 12.0,  # напруга живлення світильника, В (LIM-1: до 24 В)
+    "supply_voltage_v": 12.0,  # напруга живлення світильника, В
     "telemetry_gap_seconds": 300,  # більший проміжок між вимірюваннями не інтегрується
-    "baseline_night_start": "18:00",  # фіксований нічний графік для порівняння (BO-2)
+    "baseline_night_start": "18:00",  # фіксований нічний графік для порівняння
     "baseline_night_end": "07:00",
+    "override_max_hours": 168,  # найбільший строк ручного перевизначення
 }
 
 

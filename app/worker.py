@@ -6,6 +6,8 @@ from app.db import SessionLocal
 from app.logic import expire_commands, expire_overrides, mark_offline
 
 log = logging.getLogger("lumigrid.worker")
+STATE = {"last_run_at": None, "last_error": None, "runs": 0}
+
 
 def run_maintenance() -> None:
     now = datetime.now(timezone.utc)
@@ -15,10 +17,15 @@ def run_maintenance() -> None:
         mark_offline(db, now)
         db.commit()
 
+
 async def worker_loop(interval: int = 10) -> None:
     while True:
         try:
             await asyncio.to_thread(run_maintenance)
-        except Exception:
+            STATE["last_error"] = None
+        except Exception as exc:
             log.exception("Помилка фонового обслуговування")
+            STATE["last_error"] = repr(exc)
+        STATE["last_run_at"] = datetime.now(timezone.utc)
+        STATE["runs"] += 1
         await asyncio.sleep(interval)

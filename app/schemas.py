@@ -353,3 +353,38 @@ class LlmApprove(BaseModel):
 class LlmApproveOut(BaseModel):
     draft: LlmDraftOut
     profile: ProfileOut
+
+
+class SettingOut(BaseModel):
+    key: str
+    value: int | float | str
+    default: int | float | str
+    is_default: bool
+    description: str
+    updated_by: uuid.UUID | None
+    updated_at: datetime | None
+
+
+class SettingUpdate(BaseModel):
+    value: int | float | str
+
+
+class AuditOut(ORM):
+    id: int
+    user_id: uuid.UUID | None
+    user_email: str | None = None
+    action: str
+    entity_type: str
+    entity_id: str | None
+    details: dict | None
+    created_at: datetime
+
+
+class RecomputeIn(BaseModel):
+    date_from: AwareDatetime
+    date_to: AwareDatetime
+    luminaire_id: uuid.UUID | None = None
+
+
+class CleanupIn(BaseModel):
+    older_than_days: int = Field(default=90, ge=30, le=3650)

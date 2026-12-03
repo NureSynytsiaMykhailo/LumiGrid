@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.audit import audit
 from app.db import get_db
 from app.logic import (
-    affected_luminaires, effective_profile, expected_current, new_command, release_override,
+    affected_luminaires, effective_profile, expected_current, get_setting, new_command, release_override,
 )
 from app.models import LuminaireGroup, ManualOverride, User
 from app.schemas import OverrideIn, OverrideOut
@@ -16,11 +16,11 @@ from app.security import get_current_user, require_roles
 
 router = APIRouter(prefix="/overrides", tags=["overrides"])
 editor = require_roles("admin", "dispatcher")
-MAX_DURATION = timedelta(days=7)
 
 
 def _unprocessable(detail: str) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail)
+
 
 @router.get("", response_model=list[OverrideOut])
 def list_overrides(status_filter: str | None = None, db: Session = Depends(get_db),
@@ -30,13 +30,15 @@ def list_overrides(status_filter: str | None = None, db: Session = Depends(get_d
         query = query.where(ManualOverride.status == status_filter)
     return db.scalars(query).all()
 
+
 @router.post("", response_model=OverrideOut, status_code=status.HTTP_201_CREATED)
 def create_override(data: OverrideIn, db: Session = Depends(get_db), user: User = Depends(editor)):
     now = datetime.now(timezone.utc)
     if data.expires_at <= now:
         raise _unprocessable("Строк дії має бути в майбутньому")
-    if data.expires_at > now + MAX_DURATION:
-        raise _unprocessable("Строк дії не може перевищувати 7 діб")
+    max_hours = get_setting(db, "override_max_hours")
+    if data.expires_at > now + timedelta(hours=max_hours):
+        raise _unprocessable(f"Строк дії не може перевищувати {max_hours} год")
 
     override = ManualOverride(**data.model_dump(), created_by=user.id)
     targets = affected_luminaires(db, override)
@@ -64,6 +66,7 @@ def create_override(data: OverrideIn, db: Session = Depends(get_db), user: User 
           {"target": data.target_brightness_pct, "expires_at": data.expires_at.isoformat()})
     db.commit()
     return override
+
 
 @router.delete("/{override_id}", response_model=OverrideOut)
 def cancel_override(override_id: uuid.UUID, db: Session = Depends(get_db),
