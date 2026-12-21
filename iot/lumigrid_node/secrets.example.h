@@ -1,0 +1,5 @@
+#define LG_WIFI_SSID "Wokwi-GUEST"
+#define LG_WIFI_PASS ""
+#define LG_SERVER_URL "https://ваш-тунель.trycloudflare.com"
+#define LG_SERIAL "LG-0001"
+#define LG_TOKEN "токен з POST /luminaires/{id}/rotate-token"
