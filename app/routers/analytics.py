@@ -44,7 +44,6 @@ def _group(db: Session, group_id: uuid.UUID) -> LuminaireGroup:
 @router.get("/luminaires/{luminaire_id}/stats", response_model=LuminaireStats)
 def get_luminaire_stats(luminaire_id: uuid.UUID, span: tuple = Depends(period),
                         db: Session = Depends(get_db), _: User = Depends(analyst)):
-    """Енергія, час роботи, економія відносно нічного графіка, відхилення та відмови вузла."""
     return luminaire_stats(db, _luminaire(db, luminaire_id), *span)
 
 
@@ -57,7 +56,6 @@ def get_group_stats(group_id: uuid.UUID, span: tuple = Depends(period),
 @router.get("/groups/{group_id}/profiles", response_model=list[ProfileComparison])
 def compare_profiles(group_id: uuid.UUID, span: tuple = Depends(period),
                      db: Session = Depends(get_db), _: User = Depends(analyst)):
-    """Порівняння профілів групи за енергоспоживанням (від найекономнішого)."""
     return profile_comparison(db, _group(db, group_id), *span)
 
 
@@ -65,11 +63,9 @@ def compare_profiles(group_id: uuid.UUID, span: tuple = Depends(period),
 def get_plan_fact(luminaire_id: uuid.UUID, span: tuple = Depends(period),
                   limit: int = Query(500, ge=1, le=2000),
                   db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    """Запланована та фактична яскравість і струм для графіка у вебклієнті."""
     return plan_fact(db, _luminaire(db, luminaire_id), *span, limit)
 
 
 @router.get("/review", response_model=list[ReviewItem])
 def get_review_list(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    """Список вузлів для огляду, впорядкований за пріоритетом."""
     return review_list(db, datetime.now(timezone.utc))

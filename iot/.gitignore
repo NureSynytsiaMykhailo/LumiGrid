@@ -1,0 +1,7 @@
+.pio/
+.idea/
+host_test/.idea/
+host_test/cmake-build-*/
+lumigrid_node/secrets.h
+host_test/test_logic
+host_test/test_logic.exe

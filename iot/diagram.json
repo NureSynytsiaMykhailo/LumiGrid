@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "author": "Синиця М. Ю., ПЗПІ-24-6",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldr",
+      "top": -130,
+      "left": -260,
+      "attrs": {
+        "lux": "5"
+      }
+    },
+    {
+      "type": "wokwi-pir-motion-sensor",
+      "id": "pir",
+      "top": -150,
+      "left": 170,
+      "attrs": {
+        "delayTime": "2"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "cur",
+      "top": 170,
+      "left": -210,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 140,
+      "left": 180,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led",
+      "top": 40,
+      "left": 260,
+      "attrs": {
+        "color": "white"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "ldr:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "ldr:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "ldr:AO",
+      "esp:34",
+      "green",
+      []
+    ],
+    [
+      "pir:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "pir:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "pir:OUT",
+      "esp:27",
+      "orange",
+      []
+    ],
+    [
+      "cur:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "cur:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "cur:SIG",
+      "esp:35",
+      "blue",
+      []
+    ],
+    [
+      "esp:25",
+      "r1:1",
+      "violet",
+      []
+    ],
+    [
+      "r1:2",
+      "led:A",
+      "violet",
+      []
+    ],
+    [
+      "led:C",
+      "esp:GND.2",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}
