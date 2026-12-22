@@ -1,5 +1,7 @@
 .venv
 .idea
 .git
+.env
 __pycache__
 uploads/
+iot/
