@@ -361,18 +361,18 @@ void network() {
         return;
 
     if (configDue || now - tConfig >= S.cfgS * 1000UL) {
-        tConfig = now;
         fetchConfig();
+        tConfig = millis();
         return;
     }
     if (now - tPoll >= S.pollS * 1000UL) {
-        tPoll = now;
         pollCommands();
+        tPoll = millis();
         return;
     }
     if (now - tSend >= S.sendS * 1000UL) {
-        tSend = now;
         sendTelemetry();
+        tSend = millis();
     }
 }
 
